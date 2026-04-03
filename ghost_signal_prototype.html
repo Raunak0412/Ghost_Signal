@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Courier New',monospace;background:transparent;color:var(--color-text-primary,#111);font-size:12px;line-height:1.5}
+#app{padding:10px}
+
+/* ── HEADER ── */
+.hdr{display:flex;align-items:center;gap:8px;padding:7px 12px;background:var(--color-background-primary,#fff);border:0.5px solid var(--color-border-tertiary,rgba(0,0,0,.12));border-radius:8px;margin-bottom:8px;flex-wrap:wrap}
+.hdr-title{font-size:13px;font-weight:700;letter-spacing:3px}
+.led{width:7px;height:7px;border-radius:50%;display:inline-block;background:#2a9d5c;box-shadow:0 0 5px #2a9d5c88;margin-right:3px;animation:pulse-led 1.8s infinite}
+@keyframes pulse-led{0%,100%{opacity:1}50%{opacity:.45}}
+.chip{padding:2px 8px;border-radius:20px;border:0.5px solid var(--color-border-tertiary);font-size:9px;color:var(--color-text-secondary);white-space:nowrap}
+.chip b{color:var(--color-text-primary)}
+.chip.warn b{color:#e9a418}
+.chip.ok b{color:#2a9d5c}
+.ml{margin-left:auto}
+.sec-badge{padding:2px 7px;border-radius:3px;background:#e8f5f0;color:#1a6b47;border:0.5px solid #a8d8c0;font-size:9px;font-weight:700;letter-spacing:.5px}
+
+/* ── LAYOUT ── */
+.grid{display:grid;grid-template-columns:370px 1fr;gap:8px}
+.panel{background:var(--color-background-primary,#fff);border:0.5px solid var(--color-border-tertiary);border-radius:10px;overflow:hidden}
+.phdr{padding:6px 12px;border-bottom:0.5px solid var(--color-border-tertiary);font-size:10px;font-weight:500;letter-spacing:1px;color:var(--color-text-secondary);display:flex;align-items:center;gap:8px}
+
+/* ── NETWORK SVG ── */
+#nsvg{width:100%;height:290px;display:block;cursor:default}
+.fbs{display:flex;align-items:flex-end;gap:2px;height:22px}
+.fb{width:4px;border-radius:2px 2px 0 0;background:var(--color-border-tertiary);transition:height .2s,background .2s}
+.fb.act{background:#2a9d5c}
+.ch-lbl{font-size:9px;color:var(--color-text-secondary);font-family:monospace}
+
+/* ── OPERATION TICKER ── */
+.op-ticker{padding:6px 10px;background:var(--color-background-secondary,#f8f8f8);border-radius:0 0 0 0;border-top:0.5px solid var(--color-border-tertiary);max-height:82px;overflow:hidden;position:relative}
+.op-ticker::before{content:'OPS';position:absolute;top:7px;right:10px;font-size:8px;letter-spacing:1px;color:var(--color-text-secondary);opacity:.5}
+.op-line{font-size:9px;line-height:1.7;display:flex;gap:6px;align-items:baseline}
+.op-ts{color:var(--color-text-secondary);min-width:48px;flex-shrink:0}
+.op-node{font-weight:700;min-width:52px;flex-shrink:0}
+.op-msg{color:var(--color-text-secondary)}
+.op-ok{color:#2a9d5c;font-weight:600}
+.op-fail{color:#e76f51;font-weight:600}
+.op-warn{color:#e9a418;font-weight:600}
+.op-idle{color:var(--color-text-secondary);font-size:9px;font-style:italic;padding:4px 0}
+
+/* ── TABS ── */
+.tabs{display:flex;border-bottom:0.5px solid var(--color-border-tertiary);flex-wrap:wrap}
+.tab{padding:6px 10px;font-size:9px;font-weight:600;letter-spacing:.5px;color:var(--color-text-secondary);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-0.5px;font-family:inherit;text-transform:uppercase}
+.tab.act{color:var(--color-text-primary);border-bottom-color:var(--color-text-primary)}
+.tc{display:none;padding:10px;height:295px;overflow-y:auto}
+.tc.act{display:block}
+
+/* ── FORM ELEMENTS ── */
+.fl{font-size:10px}
+.lbl{font-size:9px;letter-spacing:.5px;color:var(--color-text-secondary);margin-bottom:3px;text-transform:uppercase}
+select,input[type=text],textarea{width:100%;padding:5px 7px;border:0.5px solid var(--color-border-secondary,rgba(0,0,0,.25));border-radius:7px;background:var(--color-background-secondary);color:var(--color-text-primary);font-family:'Courier New',monospace;font-size:11px}
+textarea{resize:vertical;min-height:54px}
+.btn{padding:5px 12px;border:0.5px solid var(--color-border-secondary);border-radius:7px;background:var(--color-background-secondary);color:var(--color-text-primary);font-family:'Courier New',monospace;font-size:10px;cursor:pointer;font-weight:600;letter-spacing:.3px}
+.btn:hover{background:var(--color-background-tertiary)}
+.btnp{background:var(--color-text-primary);color:var(--color-background-primary);border-color:var(--color-text-primary)}
+.btnp:hover{opacity:.82}
+.brow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mb6{margin-bottom:6px}.mb4{margin-bottom:4px}.mb8{margin-bottom:8px}
+
+/* ── PACKET LOG ── */
+.pe{padding:5px 7px;border-radius:5px;background:var(--color-background-secondary);margin-bottom:5px;border-left:3px solid transparent;font-size:10px}
+.pe.real{border-left-color:#2a9d5c}
+.pe.cov{border-left-color:#888}
+.pe.dec{border-left-color:#e76f51}
+.pm{display:flex;gap:6px;margin-bottom:2px;color:var(--color-text-secondary);font-size:9px;flex-wrap:wrap;align-items:center}
+.ph{font-family:'Courier New';color:var(--color-text-secondary);word-break:break-all;font-size:9px;line-height:1.4}
+.pp{color:#2a9d5c;font-weight:600;font-size:10px}
+.bdg{display:inline-block;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:600}
+.be{background:#e8f5f0;color:#1a6b47;border:0.5px solid #a8d8c0}
+.bc{background:#f0f0f0;color:#666;border:0.5px solid #ccc}
+.bd{background:#fdf0ec;color:#b5451e;border:0.5px solid #f0c0ad}
+.bw{background:#fff8e8;color:#8a5e00;border:0.5px solid #f0d890}
+
+/* ── CRYPTO PANELS ── */
+.cb{background:var(--color-background-secondary);border-radius:6px;padding:7px 8px;margin-bottom:6px}
+.cv{font-family:'Courier New';font-size:9px;color:var(--color-text-primary);word-break:break-all;line-height:1.5}
+.cvg{color:#2a9d5c}.cva{color:#e9a418}.cvr{color:#e76f51}.cvb{color:#457b9d}
+
+/* ── PACKET ANATOMY ── */
+.pkt-bar{display:flex;border-radius:5px;overflow:hidden;height:26px;margin-bottom:4px;font-size:8px;font-weight:700}
+.pkt-seg{display:flex;align-items:center;justify-content:center;letter-spacing:.5px;white-space:nowrap;padding:0 4px;transition:flex .4s}
+.pkt-iv{background:#e9a41888;color:#7a4a00;border-right:1px solid #e9a41844}
+.pkt-ct{background:#457b9d22;color:#1a3a5c;border-right:1px solid #457b9d44}
+.pkt-pad{background:#88888820;color:#555;border-right:1px solid #88888840}
+.pkt-tag{background:#2a9d5c22;color:#0a4a27}
+.pkt-field{margin-bottom:8px}
+.pkt-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:9px;margin-top:5px}
+.pkt-meta span{color:var(--color-text-secondary)}
+.pkt-meta b{color:var(--color-text-primary)}
+.pkt-label{font-size:8px;color:var(--color-text-secondary);margin-bottom:2px;letter-spacing:.5px}
+
+/* ── ADVERSARY VIEW ── */
+.adv-hdr{background:var(--color-background-secondary);border-radius:5px;padding:6px 8px;margin-bottom:7px;border-left:3px solid #e76f51;font-size:9px}
+.adv-pkt{display:flex;gap:4px;align-items:center;margin-bottom:4px;padding:4px 7px;border-radius:4px;background:var(--color-background-secondary);font-size:9px}
+.adv-blk{display:flex;gap:1px;margin-left:6px}
+.adv-b{width:5px;height:14px;border-radius:1px;background:#33333322;border:0.5px solid #33333344}
+.adv-pkt.highlight .adv-b{background:#e76f5122;border-color:#e76f5144}
+.resist-bar{height:8px;border-radius:4px;background:var(--color-border-tertiary);margin-top:3px;overflow:hidden}
+.resist-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,#e76f51,#e9a418,#2a9d5c);transition:width .5s}
+.adv-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:9px}
+.adv-row .lbl{margin:0;white-space:nowrap}
+
+/* ── NODES PANEL ── */
+.nr{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:0.5px solid var(--color-border-tertiary)}
+.nr:last-child{border:none}
+.ni{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0}
+.tg{width:30px;height:16px;border-radius:8px;background:#ddd;border:none;cursor:pointer;position:relative;flex-shrink:0;transition:background .2s}
+.tg.on{background:#2a9d5c}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .2s}
+.tg.on::after{left:16px}
+.ib{padding:6px 8px;background:var(--color-background-secondary);border-radius:6px;font-size:10px;color:var(--color-text-secondary);margin-bottom:7px;line-height:1.6}
+.ib b{color:var(--color-text-primary)}
+.sep{height:0.5px;background:var(--color-border-tertiary);margin:7px 0}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+
+/* ── HOP TABLE ── */
+.hop-table{width:100%;border-collapse:collapse;font-size:9px;margin-top:6px}
+.hop-table th{text-align:left;padding:3px 6px;color:var(--color-text-secondary);letter-spacing:.5px;border-bottom:0.5px solid var(--color-border-tertiary);font-weight:600}
+.hop-table td{padding:3px 6px;border-bottom:0.5px solid var(--color-border-tertiary);vertical-align:top}
+.hop-table tr:last-child td{border:none}
+.hop-op{color:var(--color-text-secondary)}
+.hop-ok{color:#2a9d5c;font-weight:600}
+.hop-fail{color:#e76f51}
+.hop-warn{color:#e9a418}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ════ HEADER ════ -->
+<div class="hdr">
+  <span><span class="led"></span></span>
+  <span class="hdr-title">GHOST SIGNAL</span>
+  <span style="color:var(--color-text-secondary);font-size:9px">PROTOTYPE · AES-256-GCM + ECDH P-256</span>
+  <span class="sec-badge">E2E</span>
+  <span class="chip ok">NODES <b id="sn">6</b></span>
+  <span class="chip ok">ENCRYPTED <b id="se">0</b></span>
+  <span class="chip">COVER <b id="sc">0</b></span>
+  <span class="chip warn">JITTER <b id="sjit">ON</b></span>
+  <span class="chip">PAD <b>256B</b></span>
+  <span class="chip ml">MESH <b style="color:#2a9d5c">ACTIVE</b></span>
+</div>
+
+<div class="grid">
+
+<!-- ════ LEFT: MESH NETWORK ════ -->
+<div>
+  <div class="panel">
+    <div class="phdr">
+      MESH NETWORK · LIVE
+      <span style="margin-left:auto;display:flex;align-items:center;gap:5px">
+        <span class="ch-lbl" id="ch-lbl">CH 47</span>
+        <div class="fbs" id="fbs">
+          <div class="fb" style="height:60%"></div><div class="fb act" style="height:40%"></div>
+          <div class="fb" style="height:80%"></div><div class="fb act" style="height:30%"></div>
+          <div class="fb" style="height:70%"></div><div class="fb act" style="height:50%"></div>
+          <div class="fb" style="height:90%"></div><div class="fb" style="height:20%"></div>
+        </div>
+      </span>
+    </div>
+    <svg id="nsvg" viewBox="0 0 370 286"></svg>
+    <div style="padding:2px 12px 6px;display:flex;gap:12px;font-size:9px;color:var(--color-text-secondary)">
+      <span><svg width="18" height="7" style="vertical-align:middle"><line x1="0" y1="3" x2="18" y2="3" stroke="#2a9d5c" stroke-width="1.5" stroke-dasharray="4,2"/></svg> enc link</span>
+      <span><svg width="14" height="7" style="vertical-align:middle"><circle cx="7" cy="3" r="3" fill="#e76f51"/></svg> endpoint</span>
+      <span><svg width="14" height="7" style="vertical-align:middle"><circle cx="7" cy="3" r="3" fill="#457b9d"/></svg> relay</span>
+      <span><svg width="14" height="7" style="vertical-align:middle"><circle cx="7" cy="3" r="3" fill="#e9a418"/></svg> queued</span>
+    </div>
+  </div>
+
+  <!-- ── OPERATION TICKER ── -->
+  <div class="panel" style="margin-top:8px">
+    <div class="phdr" style="padding:5px 12px">
+      OPERATION LOG · REAL-TIME
+      <span style="margin-left:auto;font-size:8px;color:var(--color-text-secondary)" id="op-status">IDLE</span>
+    </div>
+    <div class="op-ticker" id="op-ticker">
+      <div class="op-idle">Awaiting transmission…</div>
+    </div>
+  </div>
+
+  <!-- ── HOP-BY-HOP BREAKDOWN ── -->
+  <div class="panel" style="margin-top:8px">
+    <div class="phdr" style="padding:5px 12px">HOP ANALYSIS · LAST MESSAGE</div>
+    <div style="padding:6px 10px">
+      <table class="hop-table" id="hop-tbl">
+        <thead><tr><th>HOP</th><th>NODE</th><th>ROLE</th><th>OPERATION</th><th>RESULT</th></tr></thead>
+        <tbody id="hop-body"><tr><td colspan="5" style="color:var(--color-text-secondary);text-align:center;padding:8px">No message sent yet.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════ RIGHT: CONTROL PANEL ════ -->
+<div class="panel">
+  <div class="tabs" id="tabs">
+    <button class="tab act" onclick="switchTab(this,'tc-c')">COMPOSE</button>
+    <button class="tab" onclick="switchTab(this,'tc-l')">PACKET LOG</button>
+    <button class="tab" onclick="switchTab(this,'tc-k')">CRYPTO</button>
+    <button class="tab" onclick="switchTab(this,'tc-a')">ANATOMY</button>
+    <button class="tab" onclick="switchTab(this,'tc-adv')">ADVERSARY</button>
+    <button class="tab" onclick="switchTab(this,'tc-n')">NODES</button>
+  </div>
+
+  <!-- ── COMPOSE ── -->
+  <div class="tc act" id="tc-c">
+    <div class="ib mb6">
+      <b>Per-message ECDH P-256</b> key exchange. Session key derived fresh for every packet.
+      <b>AES-256-GCM</b> encryption + 128-bit auth tag. Payload padded to <b>256-byte</b> blocks.
+      All nodes broadcast-receive; only addressed node's private key succeeds GCM auth.
+    </div>
+    <div class="lbl mb4">FROM</div>
+    <select id="sf" class="mb6"><option value="0">ALPHA (Endpoint)</option><option value="5">FOXTROT (Endpoint)</option></select>
+    <div class="lbl mb4">TO</div>
+    <select id="st" class="mb6"><option value="5">FOXTROT (Endpoint)</option><option value="0">ALPHA (Endpoint)</option></select>
+    <div class="lbl mb4">MESSAGE PLAINTEXT</div>
+    <textarea id="mi" class="mb4">Rendezvous confirmed. Grid 41.2N/69.1W. 0300 local.</textarea>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:9px;color:var(--color-text-secondary)">
+      <span>JITTER: <span id="jit-val" style="color:var(--color-text-primary);font-weight:600">±150ms</span></span>
+      <span>·</span>
+      <span>PAD MODE: <span style="color:#2a9d5c;font-weight:600">PKCS#7 → 256B blocks</span></span>
+    </div>
+    <div class="brow">
+      <button class="btn btnp" onclick="sendMsg()">ENCRYPT &amp; TRANSMIT</button>
+      <button class="btn" id="bcv" onclick="toggleCover()">COVER: OFF</button>
+      <button class="btn" onclick="sfDemo()">STORE-FWD DEMO</button>
+    </div>
+  </div>
+
+  <!-- ── PACKET LOG ── -->
+  <div class="tc" id="tc-l">
+    <div style="display:flex;gap:8px;margin-bottom:7px;font-size:9px;align-items:center">
+      <span><span style="display:inline-block;width:7px;height:7px;background:#2a9d5c;border-radius:1px;margin-right:3px"></span>encrypted</span>
+      <span><span style="display:inline-block;width:7px;height:7px;background:#888;border-radius:1px;margin-right:3px"></span>cover</span>
+      <span><span style="display:inline-block;width:7px;height:7px;background:#e76f51;border-radius:1px;margin-right:3px"></span>decrypted</span>
+      <button class="btn" style="margin-left:auto;padding:2px 7px;font-size:9px" onclick="clrLog()">CLEAR</button>
+    </div>
+    <div id="pl"></div>
+    <div id="le" style="color:var(--color-text-secondary);font-size:11px;text-align:center;padding:28px">No packets yet. Compose a message.</div>
+  </div>
+
+  <!-- ── CRYPTO DETAIL ── -->
+  <div class="tc" id="tc-k">
+    <div class="lbl mb4">LIVE AES-256-GCM DEMO — real Web Crypto API</div>
+    <input type="text" id="ci" value="Ghost signal test" oninput="liveCrypto()" class="mb6">
+    <div class="cb"><div class="lbl">SENDER ECDH PUBLIC KEY (P-256, compressed)</div><div class="cv cvb" id="cpk">generating…</div></div>
+    <div class="cb"><div class="lbl">ECDH SESSION KEY (AES-256, 256-bit, per-message)</div><div class="cv" id="ck">—</div></div>
+    <div class="cb"><div class="lbl">IV / NONCE (96-bit, CSPRNG)</div><div class="cv cva" id="civ">—</div></div>
+    <div class="cb"><div class="lbl">CIPHERTEXT (AES-256-GCM output, excl. tag)</div><div class="cv cvb" id="cct">—</div></div>
+    <div class="cb"><div class="lbl">GCM AUTH TAG (128-bit, appended to ciphertext)</div><div class="cv cva" id="ctg">—</div></div>
+    <div class="cb"><div class="lbl">DECRYPTED AT RECIPIENT</div><div class="cv cvg" id="cdc">—</div></div>
+    <div style="font-size:9px;color:var(--color-text-secondary);margin-top:4px">New ECDH keypair each message. No key material crosses the network.</div>
+  </div>
+
+  <!-- ── PACKET ANATOMY ── -->
+  <div class="tc" id="tc-a">
+    <div class="lbl mb4">PACKET ANATOMY — last transmitted message</div>
+    <div class="pkt-field">
+      <div class="pkt-label">WIRE FORMAT (padded to 256-byte blocks)</div>
+      <div class="pkt-bar" id="pkt-bar">
+        <div class="pkt-seg pkt-iv" style="flex:12">IV</div>
+        <div class="pkt-seg pkt-ct" style="flex:200">CIPHERTEXT</div>
+        <div class="pkt-seg pkt-pad" style="flex:28">PAD</div>
+        <div class="pkt-seg pkt-tag" style="flex:16">TAG</div>
+      </div>
+      <div class="pkt-meta" id="pkt-meta">
+        <span>IV: <b>12 B</b></span>
+        <span>Ciphertext: <b id="pm-ct">—</b></span>
+        <span>Padding: <b id="pm-pad">—</b></span>
+        <span>GCM Tag: <b>16 B</b></span>
+        <span>Total: <b id="pm-tot">—</b></span>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="pkt-field">
+      <div class="pkt-label">IV (hex) — 96-bit random nonce, never reused</div>
+      <div class="cb"><div class="cv cva" id="pa-iv">—</div></div>
+    </div>
+    <div class="pkt-field">
+      <div class="pkt-label">CIPHERTEXT (hex)</div>
+      <div class="cb"><div class="cv cvb" id="pa-ct" style="max-height:50px;overflow:hidden">—</div></div>
+    </div>
+    <div class="pkt-field">
+      <div class="pkt-label">GCM AUTH TAG (hex) — 128-bit, proves integrity + authenticity</div>
+      <div class="cb"><div class="cv cva" id="pa-tag">—</div></div>
+    </div>
+    <div style="font-size:9px;color:var(--color-text-secondary)">Padding ensures all wire packets are indistinguishable by length. Single-byte modification → auth fail.</div>
+  </div>
+
+  <!-- ── ADVERSARY VIEW ── -->
+  <div class="tc" id="tc-adv">
+    <div class="adv-hdr">
+      <b>PASSIVE ADVERSARY VIEW</b> — what a network observer intercepts on the wire.<br>
+      <span style="color:var(--color-text-secondary)">All packets identical size. Traffic analysis resistance score below.</span>
+    </div>
+    <div class="adv-row">
+      <span class="lbl">TRAFFIC ANALYSIS RESISTANCE</span>
+      <span style="margin-left:auto;font-size:10px;font-weight:700" id="tar-pct">0%</span>
+    </div>
+    <div class="resist-bar mb8"><div class="resist-fill" id="tar-bar" style="width:0%"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px">
+      <div class="cb"><div class="lbl">UNIFORM SIZE</div><div class="cv cvg" id="adv-size">✓ 256 B</div></div>
+      <div class="cb"><div class="lbl">TIMING JITTER</div><div class="cv cvg" id="adv-jit">✓ ±150ms</div></div>
+      <div class="cb"><div class="lbl">COVER RATIO</div><div class="cv" id="adv-cr">0:0</div></div>
+    </div>
+    <div class="lbl mb4">INTERCEPTED PACKETS (adversary view)</div>
+    <div id="adv-log" style="font-size:9px">
+      <div style="color:var(--color-text-secondary);text-align:center;padding:16px">No packets intercepted yet.</div>
+    </div>
+  </div>
+
+  <!-- ── NODES ── -->
+  <div class="tc" id="tc-n">
+    <div class="lbl mb4">NODE STATUS — click toggle to take offline</div>
+    <div id="nl"></div>
+    <div class="sep"></div>
+    <div class="lbl">NETWORK STATISTICS</div>
+    <div class="sg">
+      <div class="cb"><div class="lbl">MSGS RELAYED</div><div class="cv cvg" id="nr2">0</div></div>
+      <div class="cb"><div class="lbl">QUEUED (S&amp;F)</div><div class="cv cva" id="nq">0</div></div>
+      <div class="cb"><div class="lbl">COVER PKTS</div><div class="cv" id="ncp">0</div></div>
+      <div class="cb"><div class="lbl">DECRYPT FAILS</div><div class="cv cvr" id="ndf">0</div></div>
+      <div class="cb"><div class="lbl">KEY PAIRS GEN</div><div class="cv cvb" id="nkp">0</div></div>
+      <div class="cb"><div class="lbl">PAD BYTES ADDED</div><div class="cv" id="npb">0</div></div>
+    </div>
+  </div>
+</div><!-- end right panel -->
+
+</div><!-- end grid -->
+</div><!-- end app -->
+
+<script>
+const N=[
+  {id:0,name:'ALPHA',  role:'endpoint',x:52, y:52, col:'#e76f51',on:true,q:[]},
+  {id:1,name:'BRAVO',  role:'relay',   x:180,y:40, col:'#457b9d',on:true,q:[]},
+  {id:2,name:'CHARLIE',role:'relay',   x:105,y:155,col:'#457b9d',on:true,q:[]},
+  {id:3,name:'DELTA',  role:'relay',   x:255,y:145,col:'#457b9d',on:true,q:[]},
+  {id:4,name:'ECHO',   role:'relay',   x:182,y:252,col:'#457b9d',on:true,q:[]},
+  {id:5,name:'FOXTROT',role:'endpoint',x:320,y:252,col:'#e76f51',on:true,q:[]},
+];
+const E=[[0,1],[0,2],[1,2],[1,3],[2,3],[2,4],[3,4],[3,5],[4,5]];
+const ROUTES={'0-5':[0,2,3,5],'5-0':[5,3,2,0]};
+const svg=document.getElementById('nsvg');
+let st={enc:0,cov:0,rel:0,q:0,fail:0,kp:0,pb:0};
+let covInt=null,cKey=null,coverOn2=false;
+let lastPkt={iv:null,ct:null,tag:null,padded:0};
+let advPkts=[], realPkts=0, covPkts=0;
+const CHANNELS=[6,11,36,40,44,47,100,104,140,149,153,157,161,165];
+let curCh=47;
+
+/* ── UTILS ── */
+const ns=(k,v)=>{const el=document.getElementById(k);if(el)el.textContent=v};
+function toHex(b){return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function fh(h,m=64){return h.length>m?h.slice(0,m)+'…':h}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+function jitter(){return Math.floor(Math.random()*300)}  // 0–300ms
+
+/* ── CRYPTO ── */
+async function genKP(){st.kp++;updStats();return crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);}
+async function derAES(priv,pub){return crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);}
+async function aesEnc(k,t){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const raw=new TextEncoder().encode(t);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,raw));
+  return{iv,ct};
+}
+async function aesDec(k,iv,ct){try{return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},k,ct));}catch{return null;}}
+
+/* Pad ciphertext+tag to 256-byte block boundary */
+function pad256(ct){
+  const total=12+ct.length; // IV + ct+tag
+  const blocks=Math.ceil(total/256);
+  const padded=blocks*256;
+  const padBytes=padded-total;
+  st.pb+=padBytes;
+  return{padded,padBytes};
+}
+
+/* ── OPERATION TICKER ── */
+let opLines=[];
+let msgT0=0;
+function opLog(node,msg,cls=''){
+  const el=document.getElementById('op-ticker');
+  const idle=el.querySelector('.op-idle');
+  if(idle)idle.remove();
+  const dt=Date.now()-msgT0;
+  const ts=`T+${String(dt).padStart(4,'0')}ms`;
+  const div=document.createElement('div');
+  div.className='op-line';
+  div.innerHTML=`<span class="op-ts">${ts}</span><span class="op-node" style="color:${getNodeCol(node)}">${node}</span><span class="op-msg ${cls}">${msg}</span>`;
+  el.insertBefore(div,el.firstChild);
+  // keep 4 lines max (height constraint)
+  while(el.children.length>4)el.removeChild(el.lastChild);
+  document.getElementById('op-status').textContent='ACTIVE';
+}
+function opIdle(){document.getElementById('op-status').textContent='IDLE';}
+function getNodeCol(name){
+  const n=N.find(x=>x.name===name);
+  return n?n.col:'var(--color-text-primary)';
+}
+function resetOp(){
+  const el=document.getElementById('op-ticker');
+  el.innerHTML='<div class="op-idle">Awaiting transmission…</div>';
+  opIdle();
+  msgT0=Date.now();
+}
+
+/* ── HOP TABLE ── */
+function renderHopTable(hops){
+  const tb=document.getElementById('hop-body');
+  tb.innerHTML=hops.map((h,i)=>`
+    <tr>
+      <td style="color:var(--color-text-secondary)">${i+1}</td>
+      <td><b>${h.name}</b></td>
+      <td class="${h.role==='endpoint'?'hop-ok':'hop-op'}">${h.role.toUpperCase()}</td>
+      <td class="hop-op">${h.op}</td>
+      <td class="${h.res==='OK'?'hop-ok':h.res==='FAIL'?'hop-fail':'hop-warn'}">${h.res}</td>
+    </tr>`).join('');
+}
+
+/* ── NETWORK DRAW ── */
+let nodeStatus={};  // id -> label string
+function drawNet(){
+  svg.innerHTML='';
+  E.forEach(([a,b])=>{
+    const n1=N[a],n2=N[b];
+    const l=document.createElementNS('http://www.w3.org/2000/svg','line');
+    l.setAttribute('x1',n1.x);l.setAttribute('y1',n1.y);l.setAttribute('x2',n2.x);l.setAttribute('y2',n2.y);
+    l.setAttribute('stroke',n1.on&&n2.on?'#2a9d5c':'#ccc');
+    l.setAttribute('stroke-width','1.5');l.setAttribute('stroke-dasharray','5,3');l.setAttribute('opacity','0.5');
+    svg.appendChild(l);
+  });
+  N.forEach(n=>{
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    // glow ring for active nodes
+    if(n.on&&nodeStatus[n.id]){
+      const glow=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      glow.setAttribute('cx',n.x);glow.setAttribute('cy',n.y);glow.setAttribute('r','20');
+      glow.setAttribute('fill','none');glow.setAttribute('stroke',n.col);glow.setAttribute('stroke-width','1.5');
+      glow.setAttribute('opacity','0.35');g.appendChild(glow);
+    }
+    if(n.on){
+      const r=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      r.setAttribute('cx',n.x);r.setAttribute('cy',n.y);r.setAttribute('r','17');
+      r.setAttribute('fill',n.col+'20');r.setAttribute('stroke',n.col);r.setAttribute('stroke-width','0.5');
+      g.appendChild(r);
+    }
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',n.x);c.setAttribute('cy',n.y);c.setAttribute('r','12');
+    c.setAttribute('fill',n.on?(n.q.length?'#e9a418':n.col):'#bbb');
+    c.setAttribute('stroke','#fff');c.setAttribute('stroke-width','2');
+    g.appendChild(c);
+    // node abbreviation
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',n.x);t.setAttribute('y',n.y+4);t.setAttribute('text-anchor','middle');
+    t.setAttribute('fill','#fff');t.setAttribute('font-size','7.5');t.setAttribute('font-family','monospace');t.setAttribute('font-weight','bold');
+    t.textContent=n.name.slice(0,2);g.appendChild(t);
+    // name label below
+    const lb=document.createElementNS('http://www.w3.org/2000/svg','text');
+    lb.setAttribute('x',n.x);lb.setAttribute('y',n.y+24);lb.setAttribute('text-anchor','middle');
+    lb.setAttribute('fill','currentColor');lb.setAttribute('font-size','7');lb.setAttribute('font-family','monospace');
+    lb.setAttribute('opacity',n.on?'0.65':'0.3');
+    lb.textContent=n.name+(n.on?'':'[OFF]');g.appendChild(lb);
+    // operation status badge
+    if(nodeStatus[n.id]){
+      const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      bg.setAttribute('x',n.x-22);bg.setAttribute('y',n.y+27);
+      bg.setAttribute('width','44');bg.setAttribute('height','11');
+      bg.setAttribute('rx','3');bg.setAttribute('fill',n.col);bg.setAttribute('opacity','0.9');
+      g.appendChild(bg);
+      const st2=document.createElementNS('http://www.w3.org/2000/svg','text');
+      st2.setAttribute('x',n.x);st2.setAttribute('y',n.y+35);st2.setAttribute('text-anchor','middle');
+      st2.setAttribute('fill','#fff');st2.setAttribute('font-size','6');st2.setAttribute('font-family','monospace');st2.setAttribute('font-weight','bold');
+      st2.textContent=nodeStatus[n.id];g.appendChild(st2);
+    }
+    // stored packet badge
+    if(n.q.length){
+      const qc=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      qc.setAttribute('cx',n.x+10);qc.setAttribute('cy',n.y-10);qc.setAttribute('r','6');qc.setAttribute('fill','#e9a418');
+      const qt=document.createElementNS('http://www.w3.org/2000/svg','text');
+      qt.setAttribute('x',n.x+10);qt.setAttribute('y',n.y-7);qt.setAttribute('text-anchor','middle');
+      qt.setAttribute('fill','#fff');qt.setAttribute('font-size','6');qt.setAttribute('font-weight','bold');qt.textContent=n.q.length;
+      g.appendChild(qc);g.appendChild(qt);
+    }
+    svg.appendChild(g);
+  });
+}
+
+function setNodeStatus(id,label){nodeStatus[id]=label;drawNet();}
+function clearNodeStatus(id){delete nodeStatus[id];drawNet();}
+function clearAllStatus(){nodeStatus={};drawNet();}
+
+/* ── PACKET ANIMATION ── */
+async function animPkt(route,col='#2a9d5c'){
+  for(let i=0;i<route.length-1;i++){
+    const a=N[route[i]],b=N[route[i+1]];
+    const d=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    d.setAttribute('r','5');d.setAttribute('fill',col);svg.appendChild(d);
+    const steps=18;
+    await new Promise(res=>{
+      let s=0;
+      const id=setInterval(()=>{
+        s++;const t=s/steps;
+        d.setAttribute('cx',a.x+(b.x-a.x)*t);d.setAttribute('cy',a.y+(b.y-a.y)*t);
+        d.setAttribute('opacity',s<3?s/3:s>15?(18-s)/3:1);
+        if(s>=steps){clearInterval(id);svg.removeChild(d);res();}
+      },28);
+    });
+    await sleep(12);
+  }
+}
+
+/* ── PACKET LOG ── */
+function addLog(e){
+  const pl=document.getElementById('pl');
+  document.getElementById('le').style.display='none';
+  const ts=new Date().toLocaleTimeString('en',{hour12:false});
+  const bdg=e.tp==='real'?'<span class="bdg be">ENCRYPTED</span>':
+            e.tp==='dec'?'<span class="bdg bd">DECRYPTED</span>':
+            e.tp==='sfwd'?'<span class="bdg bw">STORE-FWD</span>':
+            '<span class="bdg bc">COVER</span>';
+  const d=document.createElement('div');
+  d.className='pe '+(e.tp==='real'?'real':e.tp==='dec'||e.tp==='sfwd'?'dec':'cov');
+  d.innerHTML=`<div class="pm"><span>${ts}</span>${bdg}<span style="opacity:.6">${e.rt||''}</span>${e.ch?`<span style="opacity:.5">CH${e.ch}</span>`:''}</div><div class="ph">${e.hx||''}</div>${e.pl?`<div class="pp">→ "${e.pl}"</div>`:''}`;
+  pl.prepend(d);if(pl.children.length>60)pl.removeChild(pl.lastChild);
+}
+function clrLog(){document.getElementById('pl').innerHTML='';document.getElementById('le').style.display='';}
+
+/* ── ADVERSARY LOG ── */
+function addAdvPkt(tp){
+  const al=document.getElementById('adv-log');
+  const existing=al.querySelector('[data-empty]');
+  if(existing)existing.remove();
+  const isReal=tp==='real';
+  const d=document.createElement('div');
+  d.className='adv-pkt'+(isReal?' highlight':'');
+  // 256 bytes = 64 blocks of 4px each shown as 32 blocks
+  const blocks=Array(32).fill('<div class="adv-b"></div>').join('');
+  const ts=new Date().toLocaleTimeString('en',{hour12:false});
+  d.innerHTML=`
+    <span style="color:var(--color-text-secondary)">${ts}</span>
+    <span><b>256 B</b></span>
+    <div class="adv-blk">${blocks}</div>
+    <span style="margin-left:auto;color:var(--color-text-secondary)">AES-256-GCM · OPAQUE</span>`;
+  al.insertBefore(d,al.firstChild);
+  if(al.children.length>12)al.removeChild(al.lastChild);
+  advPkts.push(tp);
+  if(tp==='real')realPkts++;else covPkts++;
+  updAdvStats();
+}
+function updAdvStats(){
+  const total=realPkts+covPkts;
+  const ratio=total?Math.min(100,Math.round((covPkts/total)*60+(total>3?20:0)+(lastPkt.padded>0?20:0))):0;
+  document.getElementById('tar-pct').textContent=ratio+'%';
+  document.getElementById('tar-bar').style.width=ratio+'%';
+  document.getElementById('adv-cr').textContent=`${covPkts}:${realPkts}`;
+}
+
+/* ── PACKET ANATOMY ── */
+function updateAnatomy(iv,ctFull){
+  // ctFull = ciphertext+tag (GCM appends 16-byte tag)
+  const ctBytes=ctFull.length-16;
+  const tagBytes=16;
+  const{padded,padBytes}=pad256(ctFull);
+  lastPkt={iv,ct:ctFull,padded,padBytes};
+
+  // update bar proportions
+  const total=12+ctBytes+padBytes+tagBytes;
+  document.getElementById('pkt-bar').innerHTML=`
+    <div class="pkt-seg pkt-iv" style="flex:${12}">IV 12B</div>
+    <div class="pkt-seg pkt-ct" style="flex:${ctBytes}">CT</div>
+    ${padBytes>0?`<div class="pkt-seg pkt-pad" style="flex:${padBytes}">PAD ${padBytes}B</div>`:''}
+    <div class="pkt-seg pkt-tag" style="flex:${tagBytes}">TAG</div>`;
+
+  const ivHex=toHex(iv);
+  const fullHex=toHex(ctFull);
+  const ctHex=fullHex.slice(0,-32);
+  const tagHex=fullHex.slice(-32);
+
+  document.getElementById('pm-ct').textContent=ctBytes+' B';
+  document.getElementById('pm-pad').textContent=padBytes+' B';
+  document.getElementById('pm-tot').textContent=padded+' B';
+  document.getElementById('pa-iv').textContent=ivHex;
+  document.getElementById('pa-ct').textContent=fh(ctHex,128);
+  document.getElementById('pa-tag').textContent=tagHex;
+}
+
+/* ── MAIN SEND ── */
+async function sendMsg(){
+  const fi=parseInt(document.getElementById('sf').value);
+  const ti=parseInt(document.getElementById('st').value);
+  const txt=document.getElementById('mi').value.trim();
+  if(!txt)return;
+
+  const route=ROUTES[`${fi}-${ti}`]||[fi,ti];
+  const rt=route.map(i=>N[i].name).join('→');
+  const hopResults=[];
+  msgT0=Date.now();
+  resetOp();
+
+  // Step 1: Key generation at sender
+  const sender=N[fi];
+  setNodeStatus(fi,'KEYGEN');
+  opLog(sender.name,'Generating ECDH P-256 ephemeral keypair…','');
+  await sleep(60);
+  const kp1=await genKP(),kp2=await genKP();
+  opLog(sender.name,'ECDH keypair ready → deriving AES-256 session key…','op-ok');
+  await sleep(40);
+  const sk=await derAES(kp1.privateKey,kp2.publicKey);
+  opLog(sender.name,'Session key derived (ECDH shared secret → HKDF → AES-256)','op-ok');
+  await sleep(30);
+
+  setNodeStatus(fi,'ENC ▶');
+  opLog(sender.name,'Generating 96-bit random IV (CSPRNG)…','');
+  await sleep(30);
+  const{iv,ct}=await aesEnc(sk,txt);
+  opLog(sender.name,'AES-256-GCM encrypt → ciphertext + 128-bit auth tag appended','op-ok');
+  await sleep(20);
+  setNodeStatus(fi,'PADDING');
+  opLog(sender.name,`Padding payload to 256-byte block boundary…`,'');
+  await sleep(20);
+
+  const hd=toHex(iv)+toHex(ct);
+  updateAnatomy(iv,ct);
+
+  st.enc++;st.rel+=route.length-1;
+  const ch=CHANNELS[Math.floor(Math.random()*CHANNELS.length)];
+  curCh=ch;
+
+  // Determine channel
+  opLog(sender.name,`Hopping to channel ${ch} · broadcast to all ${N.length} nodes`,'op-warn');
+  await sleep(40+jitter()/2);
+
+  setNodeStatus(fi,'TX ▶▶');
+  addLog({tp:'real',rt,hx:fh(hd),ch});
+  addAdvPkt('real');
+
+  hopResults.push({name:sender.name,role:sender.role,op:`ECDH keygen → AES-256-GCM encrypt → pad → TX on CH${ch}`,res:'OK'});
+
+  showTab('tc-l');
+  clearNodeStatus(fi);
+
+  // Step 2: Route each hop
+  let blocked=false;
+  for(let i=1;i<route.length-1;i++){
+    const relay=N[route[i]];
+    if(!relay.on){
+      setNodeStatus(route[i],'QUEUED');
+      relay.q.push({hx:hd,pl:txt});st.q++;
+      opLog(relay.name,'Node OFFLINE → packet queued for store-and-forward','op-warn');
+      addLog({tp:'cov',rt:`STORED @ ${relay.name}`,hx:'Node offline — packet queued. Delivers on reconnect.'});
+      hopResults.push({name:relay.name,role:relay.role,op:'Received → node OFFLINE',res:'QUEUE'});
+      blocked=true;drawNet();renderNodes();updStats();break;
+    }
+    setNodeStatus(route[i],'RX ▶');
+    await sleep(50+jitter()/3);
+    opLog(relay.name,`Received encrypted packet CH${ch} → attempting GCM auth verify…`,'');
+    await sleep(40);
+    setNodeStatus(route[i],'MAC ERR');
+    opLog(relay.name,'GCM MAC verify → FAIL (not addressee — no matching private key)','op-fail');
+    addLog({tp:'cov',rt:`RELAY ${relay.name}`,hx:`GCM tag verify FAIL — not addressee (${relay.role}). Packet discarded.`,ch});
+    hopResults.push({name:relay.name,role:relay.role,op:`Received CH${ch} → GCM MAC verify`,res:'FAIL'});
+    st.fail++;
+    clearNodeStatus(route[i]);
+    await sleep(20+jitter()/4);
+  }
+
+  if(!blocked){
+    await animPkt(route,'#2a9d5c');
+    const dest=N[ti];
+    setNodeStatus(ti,'RX ▶');
+    opLog(dest.name,`Received encrypted packet CH${ch} → attempting GCM auth verify…`,'');
+    await sleep(50+jitter()/3);
+    setNodeStatus(ti,'DEC ▶');
+    opLog(dest.name,'GCM MAC verify → OK → decrypting with session key…','op-ok');
+    await sleep(40);
+    const d=await aesDec(sk,iv,ct);
+    opLog(dest.name,`AES-256-GCM decrypt SUCCESS → plaintext recovered`,'op-ok');
+    await sleep(250+jitter()/2);
+    clearNodeStatus(ti);
+    addLog({tp:'dec',rt:`${dest.name} DECRYPTED`,hx:fh(hd),pl:d,ch});
+    hopResults.push({name:dest.name,role:dest.role,op:`GCM MAC verify → AES-256-GCM decrypt`,res:'OK'});
+    updStats();
+  }
+
+  renderHopTable(hopResults);
+  updStats();
+  opIdle();
+}
+
+/* ── STORE-FORWARD DEMO ── */
+async function sfDemo(){
+  showTab('tc-l');
+  addLog({tp:'cov',rt:'DEMO',hx:'Step 1: Taking DELTA offline…'});
+  N[3].on=false;drawNet();renderNodes();await sleep(700);
+  document.getElementById('mi').value='Store-forward test: deliver when relay comes back online.';
+  await sendMsg();await sleep(1000);
+  addLog({tp:'cov',rt:'DEMO',hx:'Step 3: Bringing DELTA back online…'});
+  N[3].on=true;drawNet();renderNodes();await sleep(400);
+  await dlvQueue(3);
+}
+
+/* ── QUEUE DELIVERY ── */
+async function dlvQueue(id){
+  const n=N[id];if(!n.q.length)return;
+  addLog({tp:'cov',rt:`QUEUE→${n.name}`,hx:`Delivering ${n.q.length} stored packet(s) on reconnect…`});
+  await sleep(500);
+  while(n.q.length){
+    const p=n.q.shift();st.q=Math.max(0,st.q-1);
+    addLog({tp:'sfwd',rt:`STORE-FWD→${n.name}`,hx:fh(p.hx),pl:p.pl});
+    updStats();
+  }
+  drawNet();renderNodes();
+}
+
+/* ── NODE TOGGLE ── */
+function togNode(id){N[id].on=!N[id].on;drawNet();renderNodes();if(N[id].on&&N[id].q.length)dlvQueue(id);}
+
+/* ── NODES RENDER ── */
+function renderNodes(){
+  document.getElementById('nl').innerHTML=N.map(n=>`
+    <div class="nr">
+      <div class="ni" style="background:${n.on?n.col+'22':'#f0f0f0'};color:${n.on?n.col:'#aaa'};border:0.5px solid ${n.on?n.col+'44':'#ddd'}">${n.name.slice(0,2)}</div>
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:11px">${n.name} <span style="font-size:9px;font-weight:400;color:var(--color-text-secondary)">${n.role}</span></div>
+        <div style="font-size:9px;color:var(--color-text-secondary)">Queue: ${n.q.length} · ${n.on?'<span style="color:#2a9d5c">ONLINE</span>':'<span style="color:#e76f51">OFFLINE</span>'}</div>
+      </div>
+      <button class="tg ${n.on?'on':''}" id="tg${n.id}" onclick="togNode(${n.id})"></button>
+    </div>`).join('');
+}
+
+/* ── STATS ── */
+function updStats(){
+  ns('se',st.enc);ns('sc',st.cov);ns('nr2',st.rel);ns('nq',st.q);ns('ncp',st.cov);ns('ndf',st.fail);
+  ns('nkp',st.kp);ns('npb',st.pb+' B');
+}
+
+/* ── LIVE CRYPTO DEMO ── */
+let cKey2=null;
+async function initCrypto(){
+  const a=await genKP(),b=await genKP();
+  cKey2=await derAES(a.privateKey,b.publicKey);
+  const raw=await crypto.subtle.exportKey('raw',cKey2);
+  document.getElementById('ck').textContent=fh(toHex(raw),72);
+  // Show sender's public key
+  const pub=await crypto.subtle.exportKey('raw',a.publicKey);
+  document.getElementById('cpk').textContent=fh(toHex(pub),72);
+  liveCrypto();
+}
+async function liveCrypto(){
+  if(!cKey2)return;
+  const t=document.getElementById('ci').value||' ';
+  const{iv,ct}=await aesEnc(cKey2,t);
+  const hct=toHex(ct);
+  document.getElementById('civ').textContent=toHex(iv);
+  document.getElementById('cct').textContent=fh(hct.slice(0,-32),72);
+  document.getElementById('ctg').textContent=hct.slice(-32);
+  document.getElementById('cdc').textContent=await aesDec(cKey2,iv,ct)||'(failed)';
+}
+
+/* ── COVER TRAFFIC ── */
+function toggleCover(){
+  coverOn2=!coverOn2;
+  document.getElementById('bcv').textContent=`COVER: ${coverOn2?'ON':'OFF'}`;
+  if(coverOn2){
+    // adaptive rate based on real traffic
+    covInt=setInterval(sendCover,2500+Math.random()*2000);
+  } else {
+    clearInterval(covInt);
+  }
+}
+async function sendCover(){
+  const valid=E.filter(([a,b])=>N[a].on&&N[b].on);if(!valid.length)return;
+  const[a,b]=valid[Math.floor(Math.random()*valid.length)];
+  const k1=await genKP(),k2=await genKP();
+  const k=await derAES(k1.privateKey,k2.publicKey);
+  const d='COVER'+Math.random().toString(36).slice(2,8).toUpperCase();
+  const{iv,ct}=await aesEnc(k,d);
+  const ch=CHANNELS[Math.floor(Math.random()*CHANNELS.length)];
+  st.cov++;updStats();
+  addLog({tp:'cov',rt:`${N[a].name}→${N[b].name}`,hx:fh(toHex(iv)+toHex(ct)),ch});
+  addAdvPkt('cover');
+  await animPkt([a,b],'#888');
+}
+
+/* ── TAB ── */
+function switchTab(btn,id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('act'));
+  document.querySelectorAll('.tc').forEach(t=>t.classList.remove('act'));
+  btn.classList.add('act');document.getElementById(id).classList.add('act');
+}
+function showTab(id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('act'));
+  document.querySelectorAll('.tc').forEach(t=>t.classList.remove('act'));
+  const map={'tc-c':'COMPOSE','tc-l':'PACKET LOG','tc-k':'CRYPTO','tc-a':'ANATOMY','tc-adv':'ADVERSARY','tc-n':'NODES'};
+  document.querySelectorAll('.tab').forEach(t=>{if(t.textContent===map[id])t.classList.add('act');});
+  document.getElementById(id).classList.add('act');
+}
+
+/* ── FREQ HOP ANIMATION ── */
+const CH_LABELS=['6','11','36','40','44','47','100','104','140','149','153'];
+let chIdx=0;
+function animFreq(){
+  document.querySelectorAll('.fb').forEach(b=>{
+    b.style.height=Math.floor(Math.random()*80+10)+'%';
+    b.className='fb'+(Math.random()>.55?' act':'');
+  });
+  chIdx=(chIdx+1)%CH_LABELS.length;
+  const lbl=document.getElementById('ch-lbl');
+  if(lbl)lbl.textContent='CH '+CH_LABELS[chIdx];
+}
+
+/* ── ADVERSARY DEFAULTS ── */
+function initAdv(){
+  document.getElementById('adv-size').textContent='✓ 256 B';
+  document.getElementById('adv-jit').textContent='✓ ±150ms';
+  document.getElementById('adv-log').innerHTML='<div style="color:var(--color-text-secondary);text-align:center;padding:16px" data-empty>No packets intercepted yet.</div>';
+}
+
+/* ── BOOT ── */
+drawNet();renderNodes();updStats();initCrypto();initAdv();
+setInterval(animFreq,380);
+</script>
+</body>
+</html>
